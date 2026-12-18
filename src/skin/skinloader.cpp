@@ -125,7 +125,8 @@ SkinPointer SkinLoader::getConfiguredSkin() const {
 }
 
 QString SkinLoader::getDefaultSkinName() const {
-    return "LateNight";
+    // Onda Sonica edition: branded skin is the default.
+    return "OndaSonica";
 }
 
 QWidget* SkinLoader::loadConfiguredSkin(QWidget* pParent,
