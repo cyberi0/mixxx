@@ -1,0 +1,98 @@
+name: Onda Sonica Windows
+
+# Compila el instalador de Windows (.msi) de Onda Sonica en GitHub.
+# Se corre a mano desde la pestaña Actions del repositorio.
+# Es el job "Windows 2022 (MSVC)" de build.yml (base 2.5.6) sin
+# tests, benchmark ni firma, para no compilar las demás plataformas.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64 Installer
+    runs-on: windows-2022
+    env:
+      BUILDENV_BASEPATH: C:\buildenv
+      BUILDENV_RELEASE: "TRUE"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Ensure that all tags are fetched
+        run: git fetch origin --force --tags
+
+      - name: Set up cmake
+        uses: jwlawson/actions-setup-cmake@v2.2
+        with:
+          cmake-version: "3.21.x"
+
+      - name: Set up MSVC Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Get build environment name
+        run: tools/windows_buildenv.bat name
+
+      - name: Set up build environment
+        shell: cmd
+        run: tools\windows_buildenv.bat setup
+
+      - name: Create build directory
+        run: mkdir build
+
+      - name: Configure
+        run: >-
+          cmake
+          -DBULK=ON
+          -DFFMPEG=OFF
+          -DHSS1394=ON
+          -DLOCALECOMPARE=ON
+          -DMAD=ON
+          -DMEDIAFOUNDATION=ON
+          -DMODPLUG=ON
+          -DQT6=ON
+          -DWAVPACK=ON
+          -DVCPKG_TARGET_TRIPLET=x64-windows-release
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_PREFIX_PATH="${{ env.CMAKE_PREFIX_PATH }}"
+          -DWARNINGS_FATAL=ON
+          -DDEBUG_ASSERTIONS_FATAL=OFF
+          -DBATTERY=ON
+          -DBROADCAST=ON
+          -DDOWNLOAD_MANUAL=ON
+          -DHID=ON
+          -DKEYFINDER=ON
+          -DLILV=ON
+          -DOPUS=ON
+          -DQTKEYCHAIN=ON
+          -DVINYLCONTROL=ON
+          -DCMAKE_VERBOSE_MAKEFILE=OFF
+          -L
+          ..
+        working-directory: build
+        env:
+          CC: cl
+          CXX: cl
+
+      - name: Build
+        run: cmake --build . --config RelWithDebInfo
+        working-directory: build
+        env:
+          CC: cl
+          CXX: cl
+
+      - name: Package installer (WiX)
+        run: cpack -G WIX -V
+        working-directory: build
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: OndaSonica-Windows-x64-Installer
+          path: build/*.msi
+          if-no-files-found: error
